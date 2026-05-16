@@ -3,6 +3,7 @@ CREATE TABLE users (
   google_id VARCHAR(255) UNIQUE,
   name VARCHAR(150) NOT NULL,
   email VARCHAR(190) UNIQUE NOT NULL,
+  password_hash VARCHAR(255) NULL,
   avatar TEXT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   last_login TIMESTAMP NULL

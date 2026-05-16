@@ -1,16 +1,19 @@
-import { Brain, Download, Gauge, Target, Trash2 } from 'lucide-react';
+import { Brain, Download, Gauge, LogIn, LogOut, Target, Trash2, UploadCloud, UserPlus } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import AppHeader from '../../components/AppHeader.jsx';
 import { useToast } from '../../components/Toast.jsx';
+import { importGuestTransactions } from '../auth/authApi.js';
 import { useI18n } from '../../i18n/useI18n.js';
 import { getMoneySnapshot, moneyStore } from '../../store/moneyStore.js';
 import { clearAppCaches, clearOfflineQueue } from '../../store/offlineQueue.js';
 import { settingsStore } from '../../store/settingsStore.js';
 
-export default function Account({ settings, setActiveView }) {
+export default function Account({ settings, setActiveView, auth, onOpenAuth, onLogout, onAuthRefresh }) {
   const { t, lang } = useI18n();
   const toast = useToast();
   const { transactions } = useSyncExternalStore(moneyStore.subscribe, getMoneySnapshot, getMoneySnapshot);
+  const isLoggedIn = Boolean(auth?.user?.id);
+  const copy = getAuthCopy(lang);
 
   function exportCsv() {
     const header = ['id', 'type', 'amount', 'category', 'note', 'date', 'source'];
@@ -25,7 +28,7 @@ export default function Account({ settings, setActiveView }) {
   }
 
   function clearData() {
-    const confirmed = window.confirm('Clear all guest transactions?');
+    const confirmed = window.confirm(copy.clearConfirm);
     if (!confirmed) return;
     moneyStore.clear();
     toast.show(t('clearGuestData'));
@@ -34,24 +37,36 @@ export default function Account({ settings, setActiveView }) {
   async function clearCacheAndQueue() {
     await clearAppCaches();
     await clearOfflineQueue();
-    toast.show('App cache cleared');
+    toast.show(copy.cacheCleared);
   }
 
-  async function continueWithGoogle() {
-    try {
-      const response = await fetch('/api/auth/google-start.php', {
-        method: 'GET',
-        credentials: 'include',
-        redirect: 'manual'
-      });
-      if (response.status === 501) {
-        toast.show(lang === 'ar' ? 'إعدادات Google OAuth غير مكتملة في الخادم.' : 'Google OAuth backend setup is incomplete.');
-        return;
-      }
-    } catch {
-      // If probing fails, still try direct redirect.
+  async function importGuestData() {
+    if (!isLoggedIn) return;
+    if (!transactions.length) {
+      toast.show(copy.noGuestData);
+      return;
     }
-    window.location.href = '/api/auth/google-start.php';
+
+    try {
+      const session = await onAuthRefresh?.();
+      const csrfToken = session?.csrfToken || auth?.csrfToken || '';
+      if (!csrfToken) {
+        throw new Error(copy.sessionExpired);
+      }
+      const result = await importGuestTransactions({ csrfToken, transactions });
+      toast.show(copy.importSuccess(result.importedCount));
+    } catch (error) {
+      toast.show(error?.message || copy.importFailed);
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      await onLogout?.();
+      toast.show(copy.loggedOut);
+    } catch (error) {
+      toast.show(error?.message || copy.logoutFailed);
+    }
   }
 
   return (
@@ -61,10 +76,48 @@ export default function Account({ settings, setActiveView }) {
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <section className="metric-card rounded-lg border border-white/8 bg-surface/95 p-3">
           <p className="font-semibold">{t('profile')}</p>
-          <p className="mt-1 text-sm text-muted">{t('guestMode')}</p>
-          <button type="button" onClick={continueWithGoogle} className="primary-button mt-3 min-h-12 w-full rounded-lg border border-white/10 bg-white/8 font-semibold text-white">
-            {t('continueWithGoogle')}
-          </button>
+
+          {isLoggedIn ? (
+            <>
+              <p className="mt-2 text-base font-bold text-white">{auth.user.name}</p>
+              <p className="text-sm text-muted">{auth.user.email}</p>
+
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={importGuestData}
+                  className="chip-button flex min-h-12 items-center justify-center gap-2 rounded-lg font-semibold"
+                >
+                  <UploadCloud size={17} />
+                  {copy.importGuest}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={auth?.isBusy}
+                  className="danger-button flex min-h-12 items-center justify-center gap-2 rounded-lg font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <LogOut size={17} />
+                  {copy.logout}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="mt-1 text-sm text-muted">{copy.guestMode}</p>
+              <p className="mt-1 text-xs text-white/60">{copy.guestNote}</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => onOpenAuth?.('register')} className="primary-button flex min-h-12 items-center justify-center gap-2 rounded-lg font-semibold text-white">
+                  <UserPlus size={17} />
+                  {copy.createAccount}
+                </button>
+                <button type="button" onClick={() => onOpenAuth?.('login')} className="chip-button flex min-h-12 items-center justify-center gap-2 rounded-lg font-semibold text-white">
+                  <LogIn size={17} />
+                  {copy.login}
+                </button>
+              </div>
+            </>
+          )}
         </section>
 
         <section className="metric-card space-y-3 rounded-lg border border-white/8 bg-surface/95 p-3">
@@ -113,7 +166,7 @@ export default function Account({ settings, setActiveView }) {
         </section>
 
         <button type="button" onClick={clearCacheAndQueue} className="danger-button min-h-12 w-full rounded-lg font-semibold">
-          Clear cache & offline queue
+          {copy.clearCache}
         </button>
       </div>
 
@@ -144,4 +197,44 @@ function NumberSetting({ label, value, onChange }) {
       <input type="number" min="0" value={value} onChange={(event) => onChange(Number(event.target.value || 0))} className="input-premium mt-2 h-12 w-full rounded-lg border border-white/10 bg-surface2 px-3 outline-none focus:border-highlight" />
     </label>
   );
+}
+
+function getAuthCopy(lang) {
+  if (lang === 'ar') {
+    return {
+      createAccount: 'اعمل حساب',
+      login: 'سجّل دخول',
+      logout: 'تسجيل الخروج',
+      importGuest: 'استيراد بيانات الضيف',
+      guestMode: 'وضع الضيف',
+      guestNote: 'يمكنك إنشاء حساب أو تسجيل الدخول لحفظ بياناتك على الخادم.',
+      noGuestData: 'لا توجد بيانات ضيف للاستيراد.',
+      importFailed: 'تعذر استيراد بيانات الضيف الآن.',
+      importSuccess: (count) => `تم استيراد ${count} معاملة.`,
+      clearConfirm: 'هل تريد مسح كل معاملات الضيف؟',
+      cacheCleared: 'تم مسح الكاش وقائمة الانتظار.',
+      clearCache: 'مسح الكاش وقائمة الانتظار',
+      sessionExpired: 'انتهت الجلسة. من فضلك سجل الدخول مرة أخرى.',
+      loggedOut: 'تم تسجيل الخروج.',
+      logoutFailed: 'تعذر تسجيل الخروج الآن.'
+    };
+  }
+
+  return {
+    createAccount: 'Create account',
+    login: 'Log in',
+    logout: 'Log out',
+    importGuest: 'Import guest data',
+    guestMode: 'Guest Mode',
+    guestNote: 'Create an account or log in to save your data on the server.',
+    noGuestData: 'No guest data to import.',
+    importFailed: 'Unable to import guest data right now.',
+    importSuccess: (count) => `Imported ${count} transactions.`,
+    clearConfirm: 'Clear all guest transactions?',
+    cacheCleared: 'App cache and queue were cleared.',
+    clearCache: 'Clear cache & offline queue',
+    sessionExpired: 'Your session expired. Please log in again.',
+    loggedOut: 'Logged out successfully.',
+    logoutFailed: 'Unable to log out right now.'
+  };
 }

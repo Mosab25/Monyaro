@@ -1,8 +1,8 @@
-import { ArrowRight, Globe2 } from 'lucide-react';
+import { ArrowRight, Globe2, LogIn, UserPlus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useI18n } from '../../i18n/useI18n.js';
 
-export default function Intro({ onContinue }) {
+export default function Intro({ onContinue, onAuthAction }) {
   const { lang } = useI18n();
   const [selectedLanguage, setSelectedLanguage] = useState(lang || 'en');
   const copy = useMemo(() => getCopy(selectedLanguage), [selectedLanguage]);
@@ -17,7 +17,7 @@ export default function Intro({ onContinue }) {
         <div className="relative z-10 flex items-center justify-between">
           <img src="/logo.png" alt="Monyaro Logo" className="h-20 w-20 rounded-2xl object-cover shadow-[0_16px_42px_rgba(113,82,150,0.34)]" />
           <button type="button" onClick={() => onContinue(selectedLanguage)} className="secondary-button min-h-10 px-4 text-xs">
-            {copy.skip}
+            {copy.continueGuest}
           </button>
         </div>
 
@@ -43,6 +43,25 @@ export default function Intro({ onContinue }) {
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
+            onClick={() => onAuthAction?.('register', selectedLanguage)}
+            className="chip-button flex min-h-12 items-center justify-center gap-2 rounded-lg text-sm font-semibold text-lavender-white"
+          >
+            <UserPlus size={16} />
+            {copy.createAccount}
+          </button>
+          <button
+            type="button"
+            onClick={() => onAuthAction?.('login', selectedLanguage)}
+            className="chip-button flex min-h-12 items-center justify-center gap-2 rounded-lg text-sm font-semibold text-lavender-white"
+          >
+            <LogIn size={16} />
+            {copy.login}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
             onClick={() => setSelectedLanguage('en')}
             className={`chip-button min-h-12 rounded-lg text-sm font-black ${selectedLanguage === 'en' ? 'bg-highlight text-lavender-white shadow-glow' : 'text-lavender-white/80'}`}
           >
@@ -64,7 +83,7 @@ export default function Intro({ onContinue }) {
         >
           <span className="flex items-center gap-2">
             <Globe2 size={19} />
-            {copy.cta}
+            {copy.continueGuest}
           </span>
           <ArrowRight className={isArabic ? 'rotate-180' : ''} size={20} />
         </button>
@@ -80,8 +99,9 @@ function getCopy(lang) {
       title: 'مرحباً بك في Monyaro',
       message: 'أموالك منظمة بطريقة أسهل وأكثر أناقة.',
       chips: ['تابع رصيدك', 'تحكم في مصروفاتك', 'خطّط لخروجاتك بسهولة'],
-      cta: 'ابدأ المتابعة',
-      skip: 'تخطي'
+      createAccount: 'اعمل حساب',
+      login: 'سجّل دخول',
+      continueGuest: 'كمل كضيف'
     };
   }
 
@@ -90,7 +110,8 @@ function getCopy(lang) {
     title: 'Welcome to Monyaro',
     message: 'Your money, beautifully organized.',
     chips: ['Track your balance', 'Control your spending', 'Plan your outings'],
-    cta: 'Start tracking',
-    skip: 'Skip'
+    createAccount: 'Create account',
+    login: 'Log in',
+    continueGuest: 'Continue as Guest'
   };
 }
