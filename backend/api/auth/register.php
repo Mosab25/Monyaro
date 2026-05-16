@@ -4,13 +4,16 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../helpers/csrf.php';
+require_once __DIR__ . '/../helpers/rate_limit.php';
 require_once __DIR__ . '/../helpers/response.php';
 require_once __DIR__ . '/../helpers/user_auth.php';
 require_once __DIR__ . '/../helpers/validation.php';
 
 $data = requestJson();
 $name = validateAuthName((string) ($data['name'] ?? ''));
-$email = validateAuthEmail((string) ($data['email'] ?? ''));
+$emailRaw = (string) ($data['email'] ?? '');
+enforceAuthRateLimit('register', $emailRaw);
+$email = validateAuthEmail($emailRaw);
 $password = validateAuthPassword((string) ($data['password'] ?? ''));
 
 $pdo = db();

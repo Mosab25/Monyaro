@@ -396,19 +396,49 @@ function inferContextIntent(array $conversation, string $language, string $curre
     $current = mb_strtolower(trim($currentQuestion), 'UTF-8');
     for ($i = count($conversation) - 1; $i >= 0; $i--) {
         $message = $conversation[$i];
-        if (($message['role'] ?? '') !== 'user') {
-            continue;
-        }
+        $role = $message['role'] ?? '';
         $content = mb_strtolower(trim((string) ($message['content'] ?? '')), 'UTF-8');
-        if ($content === '' || $content === $current) {
+        if ($content === '') {
             continue;
         }
-        $intent = detectIntent($content, $language);
-        if ($intent !== 'general' && $intent !== 'amount_followup') {
-            return $intent;
+
+        if ($role === 'user') {
+            if ($content === $current) {
+                continue;
+            }
+            $intent = detectIntent($content, $language);
+            if ($intent !== 'general' && $intent !== 'amount_followup') {
+                return $intent;
+            }
+        }
+
+        if ($role === 'assistant') {
+            $assistantIntent = detectAssistantIntent($content, $language);
+            if ($assistantIntent !== 'general') {
+                return $assistantIntent;
+            }
         }
     }
     return 'amount_followup';
+}
+
+function detectAssistantIntent(string $content, string $language): string
+{
+    if ($language === 'ar') {
+        if (preg_match('/(توفير|ادخار|صافي)/u', $content)) return 'savings';
+        if (preg_match('/(أكتر بند|أكثر بند|تصنيف|مصروفات|إنفاق)/u', $content)) return 'spending';
+        if (preg_match('/(خروجات|خروج|نزلة|نزلات)/u', $content)) return 'outing';
+        if (preg_match('/(ميزانية|حد)/u', $content)) return 'budget';
+        if (preg_match('/(egp|جنيه|[0-9])/u', $content)) return 'spending';
+        return 'general';
+    }
+
+    if (preg_match('/(saving|net save|saved)/i', $content)) return 'savings';
+    if (preg_match('/(top spending|category|expenses|spending)/i', $content)) return 'spending';
+    if (preg_match('/(outing|going out)/i', $content)) return 'outing';
+    if (preg_match('/(budget|limit)/i', $content)) return 'budget';
+    if (preg_match('/(egp|usd|eur|[0-9])/i', $content)) return 'spending';
+    return 'general';
 }
 
 function detectIntent(string $question, string $language): string

@@ -104,14 +104,14 @@ export default function History({ settings, setActiveView }) {
                 <span className="text-xs text-muted">{group.items.length}</span>
               </div>
 
-              <div className="space-y-2 lg:hidden">
+              <div className="space-y-2 xl:hidden">
                 {group.items.map((transaction) => (
                   <TransactionCard key={transaction.id} transaction={transaction} settings={settings} onDelete={deleteTransaction} />
                 ))}
               </div>
 
-              <div className="hidden lg:block">
-                <div className="grid grid-cols-[minmax(0,1.2fr)_100px_170px_150px_130px_48px] items-center gap-2 px-3 pb-2 text-xs font-semibold text-white/65">
+              <div className="hidden xl:block">
+                <div className="grid grid-cols-[minmax(0,1fr)_96px_150px_120px_120px_48px] items-center gap-2 px-3 pb-2 text-xs font-semibold text-white/65">
                   <span>{lang === 'ar' ? 'الوصف' : 'Description'}</span>
                   <span>{lang === 'ar' ? 'النوع' : 'Type'}</span>
                   <span>{lang === 'ar' ? 'الفئة' : 'Category'}</span>
@@ -150,7 +150,7 @@ function HistoryDesktopRow({ transaction, settings, onDelete, lang }) {
   const isIncome = transaction.type === 'deposit';
 
   return (
-    <article className="grid grid-cols-[minmax(0,1.2fr)_100px_170px_150px_130px_48px] items-center gap-2 rounded-lg border border-white/8 bg-surface/80 px-3 py-2">
+    <article className="grid grid-cols-[minmax(0,1fr)_96px_150px_120px_120px_48px] items-center gap-2 rounded-lg border border-white/8 bg-surface/80 px-3 py-2">
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold text-white">{transaction.note || (lang === 'ar' ? 'بدون ملاحظة' : 'No note')}</p>
         <p className="truncate text-xs text-muted">{transaction.date}</p>

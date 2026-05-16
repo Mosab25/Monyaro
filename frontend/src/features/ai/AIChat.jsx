@@ -48,15 +48,16 @@ export default function AIChat({ settings, setActiveView }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'AI unavailable');
 
-      const answer = typeof data.answer === 'string' && data.answer.trim()
-        ? data.answer.trim()
-        : buildLocalFallback(clean, lang, financialSummary, nextConversation);
+      const answer = typeof data.answer === 'string' ? data.answer.trim() : '';
+      if (!answer) throw new Error(lang === 'ar' ? 'الرد من المساعد غير صالح.' : 'Invalid AI response.');
 
       setMessages((items) => [...items, { role: 'assistant', content: answer, createdAt: new Date().toISOString() }]);
     } catch (error) {
-      const fallback = buildLocalFallback(clean, lang, buildSafeFinancialSummary(summary, planning), nextConversation);
-      setMessages((items) => [...items, { role: 'assistant', content: fallback, createdAt: new Date().toISOString() }]);
-      setErrorText(lang === 'ar' ? 'تم استخدام الرد المحلي بسبب مشكلة مؤقتة في الخدمة.' : 'Using local response due to a temporary service issue.');
+      const offlineMessage = lang === 'ar'
+        ? 'حصلت مشكلة مؤقتة في الاتصال بالمساعد. حاول مرة أخرى بعد لحظات.'
+        : 'There was a temporary issue connecting to the assistant. Please try again shortly.';
+      setMessages((items) => [...items, { role: 'assistant', content: offlineMessage, createdAt: new Date().toISOString() }]);
+      setErrorText(lang === 'ar' ? 'تعذر الوصول لخدمة المساعد الآن.' : 'Assistant service is temporarily unavailable.');
       console.error(error);
     } finally {
       setIsLoading(false);
@@ -211,111 +212,4 @@ function buildInsight(summary, lang) {
   if (!summary.monthIncome && !summary.monthExpense) return 'Add a few transactions and I will give sharper suggestions.';
   if (top) return `${top} is your top spending category right now.`;
   return `Your current saving rate is around ${savedPercent}% this month.`;
-}
-
-function buildLocalFallback(question, lang, summary, conversation) {
-  const intent = detectIntent(question, lang);
-  const contextIntent = intent === 'amount_followup' ? inferContextIntent(conversation, lang) : intent;
-  const topCategory = summary.topCategories?.[0];
-
-  if (lang === 'ar') {
-    if (contextIntent === 'greeting') return 'مرحبًا، أنا جاهز لمساعدتك في تحليل نفقاتك.';
-    if (contextIntent === 'savings') {
-      const net = Number(summary.net || (summary.income - summary.expenses) || 0);
-      return `صافي التوفير الحالي لديك هو ${formatNumber(net)} EGP.`;
-    }
-    if (contextIntent === 'spending') {
-      if (!topCategory) return 'لا توجد بيانات كافية عن المصروفات في الفترة الحالية.';
-      return `أكثر بند صرف لديك هو ${topCategory.category} بإجمالي ${formatNumber(topCategory.amount)} EGP.`;
-    }
-    if (contextIntent === 'amount_followup') {
-      if (topCategory) return `${topCategory.category} بإجمالي ${formatNumber(topCategory.amount)} EGP.`;
-      return 'هل يمكنك تحديد المبلغ الذي تريد معرفته؟';
-    }
-    if (contextIntent === 'outing') {
-      if (summary.outingStats?.count > 0) {
-        return `لديك ${summary.outingStats.count} خروجات بإجمالي ${formatNumber(summary.outingStats.total)} EGP ومتوسط ${formatNumber(summary.outingStats.average)} EGP.`;
-      }
-      return 'لا توجد بيانات كافية عن خروجاتك حتى الآن.';
-    }
-    if (contextIntent === 'budget') {
-      if (summary.budgets?.length) {
-        const first = summary.budgets[0];
-        return `أقرب ميزانية لديك هي ${first.category} بحد ${formatNumber(first.limit)} EGP.`;
-      }
-      return 'لا توجد ميزانيات محددة حاليًا.';
-    }
-    return 'هل تود تحليل المصروفات، التوفير، الميزانية أم خروجاتك؟';
-  }
-
-  if (contextIntent === 'greeting') return "I'm good — ready to help you review your spending.";
-  if (contextIntent === 'savings') {
-    const net = Number(summary.net || (summary.income - summary.expenses) || 0);
-    return `Your current net saving is ${formatNumber(net)} EGP.`;
-  }
-  if (contextIntent === 'spending') {
-    if (!topCategory) return 'There is not enough spending data for this period yet.';
-    return `Your top spending category is ${topCategory.category} with ${formatNumber(topCategory.amount)} EGP.`;
-  }
-  if (contextIntent === 'amount_followup') {
-    if (topCategory) return `${topCategory.category} totals ${formatNumber(topCategory.amount)} EGP.`;
-    return 'Can you tell me which amount you want exactly?';
-  }
-  if (contextIntent === 'outing') {
-    if (summary.outingStats?.count > 0) return `You have ${summary.outingStats.count} outings totaling ${formatNumber(summary.outingStats.total)} EGP.`;
-    return 'There is no outing data yet.';
-  }
-  if (contextIntent === 'budget') {
-    if (summary.budgets?.length) {
-      const first = summary.budgets[0];
-      return `Your nearest budget is ${first.category} with a ${formatNumber(first.limit)} EGP limit.`;
-    }
-    return 'No budgets are set yet.';
-  }
-  return 'Tell me if you want spending, savings, budget, or outing analysis.';
-}
-
-function inferContextIntent(conversation, lang) {
-  const recentUsers = [...conversation].reverse().filter((item) => item.role === 'user');
-  for (const message of recentUsers) {
-    const intent = detectIntent(message.content || '', lang);
-    if (intent && intent !== 'amount_followup') return intent;
-  }
-  return 'amount_followup';
-}
-
-function detectIntent(question, lang) {
-  const q = String(question || '').toLowerCase().trim();
-  if (!q) return 'general';
-
-  const ar = {
-    greeting: /(اهلا|أهلا|مرحبا|ازيك|كيف حالك|عامل ايه|تمام|صباح الخير|مساء الخير)/,
-    savings: /(توفير|اوفر|أوفر|ادخار|احوش|صافي|saved)/,
-    spending: /(مصروفات|صرف|صرفت|انفاق|إنفاق|expenses|spending)/,
-    amount: /(كام|كم|قد ايه|قد إيه|amount|how much)/,
-    outing: /(خروجاتك|نزهة|نزهات|خروج|خروجة|خروجات|نزلة|نزلات|outing|outings)/,
-    budget: /(ميزانية|budget|limit)/
-  };
-
-  const en = {
-    greeting: /(hi|hello|how are you|good morning|good evening)/,
-    savings: /(save|saving|saved|net)/,
-    spending: /(expense|spending|spent|category)/,
-    amount: /(how much|amount)/,
-    outing: /(outing|going out)/,
-    budget: /(budget|limit)/
-  };
-
-  const matcher = lang === 'ar' ? ar : en;
-  if (matcher.greeting.test(q)) return 'greeting';
-  if (matcher.savings.test(q)) return 'savings';
-  if (matcher.spending.test(q)) return 'spending';
-  if (matcher.amount.test(q)) return 'amount_followup';
-  if (matcher.outing.test(q)) return 'outing';
-  if (matcher.budget.test(q)) return 'budget';
-  return 'general';
-}
-
-function formatNumber(value) {
-  return Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }

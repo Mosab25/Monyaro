@@ -37,6 +37,8 @@ define('DB_HOST', envValue('DB_HOST', '127.0.0.1'));
 define('DB_NAME', envValue('DB_NAME', 'monyaro'));
 define('DB_USER', envValue('DB_USER', 'root'));
 define('DB_PASS', envValue('DB_PASS', ''));
+// Legacy OAuth constants kept for backward compatibility with old endpoints.
+// Current active authentication flow uses email/password endpoints.
 define('GOOGLE_CLIENT_ID', envValue('GOOGLE_CLIENT_ID', ''));
 define('GOOGLE_CLIENT_SECRET', envValue('GOOGLE_CLIENT_SECRET', ''));
 define('GOOGLE_REDIRECT_URI', envValue('GOOGLE_REDIRECT_URI', 'http://localhost:8000/api/auth/google-callback.php'));

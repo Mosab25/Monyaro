@@ -44,7 +44,7 @@ export default function Home({ setActiveView, settings }) {
           </div>
 
           <section className="space-y-2">
-            {transactions.slice(0, 6).map((transaction) => (
+            {transactions.slice(0, 4).map((transaction) => (
               <TransactionCard key={transaction.id} transaction={transaction} settings={settings} />
             ))}
             {!transactions.length && <EmptyState title={t('emptyHistory')} message={lang === 'ar' ? 'ابدأ بإضافة أول معاملة.' : 'Start by adding your first transaction.'} />}
@@ -81,7 +81,7 @@ export default function Home({ setActiveView, settings }) {
             )}
           </article>
 
-          <article className="grid grid-cols-3 gap-2">
+          <article className="grid grid-cols-3 gap-2 lg:hidden">
             <MiniFeature label={t('askAI')} icon={Brain} onClick={() => setActiveView('ai')} />
             <MiniFeature label={t('goals')} icon={Target} onClick={() => setActiveView('goals')} />
             <MiniFeature label={t('viewBudgets')} icon={Gauge} onClick={() => setActiveView('budgets')} />

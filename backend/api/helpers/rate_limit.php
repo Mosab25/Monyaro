@@ -30,3 +30,36 @@ function enforceAiRateLimit(?int $userId): void
     $stmt = $pdo->prepare('INSERT INTO ai_usage_logs (user_id, session_id, date, count) VALUES (?, ?, ?, 1)');
     $stmt->execute([$userId, $sessionId, $today]);
 }
+
+function enforceAuthRateLimit(string $action, string $identifier = ''): void
+{
+    $actionKey = preg_replace('/[^a-z0-9_]/i', '', strtolower($action)) ?: 'auth';
+    $emailKey = mb_strtolower(trim($identifier), 'UTF-8');
+    $ipKey = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    $bucket = hash('sha256', $actionKey . '|' . $ipKey . '|' . $emailKey);
+
+    $windowSeconds = 10 * 60;
+    $maxAttempts = 8;
+    $now = time();
+
+    if (!isset($_SESSION['auth_rate_limits']) || !is_array($_SESSION['auth_rate_limits'])) {
+        $_SESSION['auth_rate_limits'] = [];
+    }
+
+    $attempts = $_SESSION['auth_rate_limits'][$bucket] ?? [];
+    if (!is_array($attempts)) {
+        $attempts = [];
+    }
+
+    $recentAttempts = array_values(array_filter(
+        $attempts,
+        static fn(mixed $timestamp): bool => is_int($timestamp) && $timestamp >= ($now - $windowSeconds)
+    ));
+
+    if (count($recentAttempts) >= $maxAttempts) {
+        errorResponse('Too many attempts, please try again later.', 429);
+    }
+
+    $recentAttempts[] = $now;
+    $_SESSION['auth_rate_limits'][$bucket] = $recentAttempts;
+}
