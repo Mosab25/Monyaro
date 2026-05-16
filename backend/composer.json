@@ -1,0 +1,12 @@
+{
+  "name": "monyaro/backend",
+  "description": "Monyaro PHP REST API",
+  "type": "project",
+  "require": {
+    "php": ">=8.1",
+    "google/apiclient": "^2.15"
+  },
+  "config": {
+    "allow-plugins": {}
+  }
+}
